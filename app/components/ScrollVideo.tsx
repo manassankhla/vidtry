@@ -1,99 +1,80 @@
-"use client";
 
+"use client";
 import { useEffect, useRef, useState } from "react";
+import Lenis from "lenis";
+import TextOverlay from "./TextOverlay";
 
 export default function ScrollVideo() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    setIsMobile(window.innerWidth < 768);
-  }, []);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imagesRef = useRef<HTMLImageElement[]>([]);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const totalFrames = 144; // Apni total images ka count yahan likhein
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-
-    if (!ctx) return;
-
-    const video = document.createElement("video");
-
-    video.src = isMobile
-      ? "/video/mobile.mp4"
-      : "/video/optimized.mp4";
-
-    video.crossOrigin = "anonymous";
-
-    video.muted = true;
-
-    video.playsInline = true;
-
-    video.preload = "auto";
-
-    videoRef.current = video;
-
-    const render = () => {
-      if (!video || video.readyState < 2) return;
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    };
-
-    video.addEventListener("loadeddata", async () => {
-      await video.play();
-
-      video.pause();
-
-      render();
+    // 1. Setup Lenis
+    const lenis = new Lenis({
+      duration: 1.2,
+      smoothWheel: true,
     });
 
-    const onScroll = () => {
-      if (!video.duration) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d", { alpha: false });
 
-      const scrollTop = window.scrollY;
+    // 2. Setup Worker (Terminal Industries Logic)
+    const worker = new Worker("/video-worker.js");
+    
+    // Path: /public/frames/frame_001.webp
+   const frameUrls = Array.from({ length: totalFrames }, (_, i) => 
+  // .webp ki jagah .jpg kar dein
+  `/frames/frame_${(i + 1).toString().padStart(3, '0')}.jpg`
+);
 
-      const maxScroll =
-        document.documentElement.scrollHeight -
-        window.innerHeight;
+    worker.postMessage({ type: "frames", payload: { frames: frameUrls } });
 
-      const scrollFraction = scrollTop / maxScroll;
-
-      const targetTime =
-        video.duration * scrollFraction;
-
-      video.currentTime = targetTime;
+    worker.onmessage = (e) => {
+      if (e.data.type === "blobs" && e.data.payload?.blobs) {
+        e.data.payload.blobs.forEach((item: any, index: number) => {
+          const img = new Image();
+          img.src = URL.createObjectURL(item.blob);
+          imagesRef.current[index] = img;
+        });
+      }
     };
 
-    video.addEventListener("seeked", render);
+    // 3. Animation Loop
+    function raf(time: number) {
+      lenis.raf(time);
+      
+      const progress = lenis.progress || 0;
+      setScrollProgress(progress);
 
-    window.addEventListener("scroll", onScroll);
+      const frameIndex = Math.min(totalFrames - 1, Math.floor(progress * totalFrames));
+      const currentImg = imagesRef.current[frameIndex];
+
+      if (currentImg && ctx && canvas) {
+        ctx.drawImage(currentImg, 0, 0, canvas.width, canvas.height);
+      }
+      
+      requestAnimationFrame(raf);
+    }
+
+    requestAnimationFrame(raf);
 
     return () => {
-      window.removeEventListener("scroll", onScroll);
-
-      video.removeEventListener("seeked", render);
+      lenis.destroy();
+      worker.terminate();
     };
-  }, [isMobile]);
+  }, []);
 
   return (
-    <section
-      className={`relative ${
-        isMobile ? "h-[300vh]" : "h-[500vh]"
-      }`}
-    >
+    <div className="relative h-[500vh] bg-black">
       <canvas
         ref={canvasRef}
-        width={isMobile ? 540 : 1280}
-        height={isMobile ? 960 : 720}
-        className="fixed top-0 left-0 w-full h-screen object-cover will-change-transform"
+        width={1920} // Image ki asli width
+        height={1080} // Image ki asli height
+        className="fixed top-0 left-0 w-full h-screen object-cover"
       />
-    </section>
+      <TextOverlay progress={scrollProgress} />
+    </div>
   );
 }
