@@ -25,7 +25,7 @@ export default function Intro() {
       <div className="absolute w-[500px] h-[500px] bg-white/10 rounded-full blur-3xl animate-pulse" />
 
       {/* Noise */}
-      <div className="absolute inset-0 opacity-[0.03] bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
+      <div className="absolute inset-0 opacity-[0.03] bg-white/[0.02]" />
 
       {/* Content */}
       <div className="relative z-10 text-center px-6">

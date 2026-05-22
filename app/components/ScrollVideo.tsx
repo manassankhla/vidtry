@@ -1,11 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function ScrollVideo() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    setIsMobile(window.innerWidth < 768);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -18,7 +24,9 @@ export default function ScrollVideo() {
 
     const video = document.createElement("video");
 
-    video.src = "/video/optimized.mp4";
+    video.src = isMobile
+      ? "/video/mobile.mp4"
+      : "/video/optimized.mp4";
 
     video.crossOrigin = "anonymous";
 
@@ -72,15 +80,19 @@ export default function ScrollVideo() {
 
       video.removeEventListener("seeked", render);
     };
-  }, []);
+  }, [isMobile]);
 
   return (
-    <section className="relative h-[500vh]">
+    <section
+      className={`relative ${
+        isMobile ? "h-[300vh]" : "h-[500vh]"
+      }`}
+    >
       <canvas
         ref={canvasRef}
-        width={1280}
-        height={720}
-        className="fixed top-0 left-0 w-full h-screen object-cover"
+        width={isMobile ? 540 : 1280}
+        height={isMobile ? 960 : 720}
+        className="fixed top-0 left-0 w-full h-screen object-cover will-change-transform"
       />
     </section>
   );
